@@ -1,0 +1,8 @@
+# 运行依赖（Python 3.10 ~ 3.13，Windows 10 及以上）
+PySide6>=6.6,<7
+
+# 仅「重新生成默认占位资源」时需要，运行应用本身不依赖
+Pillow>=10.0 ; python_version >= "3.10"
+
+# 仅打包时需要
+# pyinstaller>=6.0

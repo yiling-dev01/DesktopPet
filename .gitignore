@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# PyInstaller / 构建产物（保留 build/ 下的 spec、bat、iss 配置文件）
+dist/
+dist_new/
+build_new/
+build/DesktopPet/
+build/output/
+*.spec.bak
+
+# 安装包输出
+*.exe
+
+# 自检/工具临时文件
+tools/.device_code
+tools/.gh_token
+.qa/
+
+# 本机安装辅助脚本（硬编码个人路径，非通用代码，不入库）
+tools/finish_install.py
+tools/install_launch.py
+tools/make_shortcut.py
+tools/verify_and_run.py
+tools/prepare_cat_styles.py
+tools/styles_preview.png
+
+# 用户存档与本地数据
+pet_save.json
+*.log
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
