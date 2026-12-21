@@ -9,7 +9,9 @@ env/
 # PyInstaller / 构建产物（保留 build/ 下的 spec、bat、iss 配置文件）
 dist/
 dist_new/
+dist_v2/
 build_new/
+build_v2/
 build/DesktopPet/
 build/output/
 *.spec.bak

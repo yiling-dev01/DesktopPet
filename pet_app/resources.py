@@ -94,8 +94,10 @@ class AssetBank:
         dx: float = 0.0,
         dy: float = 0.0,
         dirty: bool = False,
+        flip: bool = False,
     ) -> QPixmap:
-        """合成一帧画面。rotation/scale/dx/dy 用于摇头、摇尾、抬爪等轻微动画。"""
+        """合成一帧画面。rotation/scale/dx/dy 用于摇头、摇尾、抬爪等轻微动画；
+        flip=True 时水平镜像整只宠物（含服装），用于散步时切换左右朝向。"""
         s = ASSET_SIZE
         out = QPixmap(s, s)
         out.fill(Qt.transparent)
@@ -117,7 +119,7 @@ class AssetBank:
         tr = QTransform()
         tr.translate(s / 2 + dx, s / 2 + dy)
         tr.rotate(rotation)
-        tr.scale(scale, scale * sy)
+        tr.scale(scale * (-1 if flip else 1), scale * sy)
         tr.translate(-s / 2, -s / 2)
         lp.setTransform(tr)
         lp.drawPixmap(0, 0, self.frame(species, frame, style))

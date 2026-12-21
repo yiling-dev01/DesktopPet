@@ -10,9 +10,9 @@ from dataclasses import dataclass, field
 
 from .config import (
     BUBBLES, CAT_STYLES, DECAY_PER_MINUTE, DEFAULT_CAT_STYLE,
-    DEFAULT_OWNED_OUTFITS, DIRTY_CLEANLINESS,
+    DEFAULT_OWNED_OUTFITS, DEFAULT_WEATHER, DIRTY_CLEANLINESS,
     FOODS, HAPPY_THRESHOLD, HUNGRY_SATIETY, LOW_ENERGY, MAX_STAT,
-    OUTFITS, SAVE_FILE,
+    OUTFITS, SAVE_FILE, WEATHERS,
 )
 
 
@@ -34,6 +34,8 @@ class PetState:
     owned_outfits: list[str] = field(default_factory=lambda: list(DEFAULT_OWNED_OUTFITS))
     inventory: dict[str, int] = field(default_factory=dict)        # 食物库存
     scene: str = "none"
+    weather: str = DEFAULT_WEATHER                 # 当前天气（见 config.WEATHERS）
+    roam_enabled: bool = True                      # 是否自动在桌面散步
     focus_mode: bool = False
     sign_in_date: str = ""                     # 上次签到日期 YYYY-MM-DD
     pos: list[int] | None = None               # 窗口位置 [x, y]，None 表示默认停靠角落
@@ -67,6 +69,8 @@ class PetState:
             # 兼容旧存档 / 非法值，做一次清洗
             st.species = st.species if st.species in ("cat", "dog") else "cat"
             st.cat_style = st.cat_style if st.cat_style in CAT_STYLES else DEFAULT_CAT_STYLE
+            st.weather = st.weather if st.weather in WEATHERS else DEFAULT_WEATHER
+            st.roam_enabled = bool(st.roam_enabled)
             for k in ("energy", "satiety", "affection", "cleanliness"):
                 setattr(st, k, clamp(float(getattr(st, k))))
             st.outfits = [o for o in st.outfits if o in OUTFITS and o in st.owned_outfits]
@@ -87,6 +91,7 @@ class PetState:
         self.energy, self.satiety = fresh.energy, fresh.satiety
         self.affection, self.cleanliness = fresh.affection, fresh.cleanliness
         self.outfits, self.scene = ["scarf"], "none"
+        self.weather, self.roam_enabled = DEFAULT_WEATHER, True
         self.inventory, self.focus_mode, self.reminders = {}, False, []
         self.pos = None
         self.last_tick = time.time()

@@ -109,6 +109,28 @@ SCENES: dict[str, dict] = {
 }
 SCENE_ORDER = list(SCENES.keys())
 
+# ---------------------------------------------------------------- 天气系统
+# 天气为全屏氛围层：clear 不画粒子；其余由 weather.py 用 QPainter 程序化绘制，无需图片资源。
+# density 为粒子基准数量（会按屏幕面积缩放），speed 为下落速度像素/帧。
+WEATHERS: dict[str, dict] = {
+    "clear":  {"name": "晴天",   "tip": "太阳暖暖的，出去走走吧~", "density": 0,   "speed": 0.0},
+    "snow":   {"name": "下雪",   "tip": "下雪啦！接一片雪花吧 ❄", "density": 130, "speed": 1.4},
+    "rain":   {"name": "下雨",   "tip": "淅淅沥沥，听雨声~",        "density": 150, "speed": 7.5},
+    "petals": {"name": "樱花",   "tip": "樱花飘落，春天来了~",      "density": 70,  "speed": 1.1},
+    "leaves": {"name": "落叶",   "tip": "秋风起，叶子黄了~",        "density": 55,  "speed": 1.0},
+}
+WEATHER_ORDER = list(WEATHERS.keys())
+DEFAULT_WEATHER = "clear"
+
+# ---------------------------------------------------------------- 漫游配置
+ROAM_STEP_MS = 40            # 漫游位移定时器间隔（毫秒）
+ROAM_SPEED = 2.2             # 每步水平移动像素（约 55 px/s，柔和行走）
+ROAM_PAUSE_MIN_MS = 1800     # 到达目标后停留区间
+ROAM_PAUSE_MAX_MS = 5000
+ROAM_RESUME_MS = 6000        # 手动拖拽后暂停漫游的时长
+ROAM_EDGE_MARGIN = 24        # 距屏幕边缘留白，避免贴边
+ROAM_GROUND_RATIO = 0.72     # 活动区域下沿占屏高比例（给任务栏留空）
+
 # ---------------------------------------------------------------- 小猫造型
 # 造型图片路径：resources/pets/cat/styles/<key>/<frame>.png
 # 由 tools/prepare_cat_styles.py 从用户提供的 3D 建模图抠图生成。
@@ -158,6 +180,8 @@ BUBBLES = {
     "signin":  ["今天也签到啦！", "攒金币买好吃的~"],
     "focus":   ["一起专心一会儿吧", "我不吵你，安静陪着"],
     "remind":  ["该休息一下咯~"],
+    "walk":    ["出去溜达一圈~", "散步散步，喵~", "看看窗外的风景", "今天天气不错呢"],
+    "weather": ["雪花好漂亮！", "接住一片小雪花~", "下雨啦，躲躲雨", "花瓣落在头上了！"],
 }
 
 # 动画帧率与时长（毫秒）

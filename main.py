@@ -14,10 +14,11 @@ from PySide6.QtCore import QSharedMemory
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
-from pet_app.config import ICONS_DIR
+from pet_app.config import ICONS_DIR, WEATHERS, WEATHER_ORDER
 from pet_app.pet_window import PetWindow
 from pet_app.resources import AssetBank
 from pet_app.state import PetState
+from pet_app.weather import WeatherLayer
 
 
 def build_tray(app: QApplication, win: PetWindow) -> QSystemTrayIcon | None:
@@ -34,6 +35,14 @@ def build_tray(app: QApplication, win: PetWindow) -> QSystemTrayIcon | None:
     menu.addSeparator()
     menu.addAction("每日签到", win.extras.sign_in)
     menu.addAction("打开小卖部", win.open_shop)
+    menu.addSeparator()
+    # 天气快捷切换
+    wmenu = menu.addMenu("天气")
+    for key in WEATHER_ORDER:
+        wmenu.addAction(WEATHERS[key]["name"],
+                        lambda _=False, k=key: win.set_weather(k))
+    menu.addAction("自动散步：开 / 关",
+                   lambda: win.set_roam(not win.state.roam_enabled))
     menu.addSeparator()
     menu.addAction("退出应用", win.quit_app)
     tray.setContextMenu(menu)
@@ -60,7 +69,9 @@ def main() -> int:
 
     state = PetState.load()
     bank = AssetBank()
-    win = PetWindow(state, bank)
+    weather = WeatherLayer(state.weather)
+    weather.start()
+    win = PetWindow(state, bank, weather)
     tray = build_tray(app, win)  # 保持局部变量引用，防止被回收
     app.aboutToQuit.connect(win._save)
     return app.exec()

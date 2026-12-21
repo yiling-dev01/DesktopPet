@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from .config import (
     BUBBLE_DURATION_MS, BUBBLE_WIDTH_MAX, CAT_STYLES, COLORS,
-    FOODS, FOOD_ORDER, OUTFITS, OUTFIT_ORDER,
+    FOODS, FOOD_ORDER, OUTFITS, OUTFIT_ORDER, WEATHERS,
 )
 from .state import PetState
 
@@ -181,7 +181,9 @@ class StatusPanel(FloatingWindow):
             y += 42
 
         p.setPen(QColor(COLORS["text_soft"]))
-        p.drawText(22, 236, "点击面板关闭 · 右键宠物查看更多")
+        wname = WEATHERS.get(self.state.weather, {}).get("name", "晴天")
+        roam = "散步中" if self.state.roam_enabled else "站着不动"
+        p.drawText(22, 236, f"天气：{wname} · {roam} · 点击关闭")
         p.end()
 
     def mousePressEvent(self, event) -> None:

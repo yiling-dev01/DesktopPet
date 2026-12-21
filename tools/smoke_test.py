@@ -23,11 +23,14 @@ from pet_app import config, state as state_mod  # noqa: E402
 state_mod.SAVE_FILE = Path(tempfile.gettempdir()) / "desktoppet_smoke.json"
 
 from pet_app.animation import DURATIONS  # noqa: E402
-from pet_app.config import CAT_STYLE_ORDER, FOOD_ORDER, OUTFIT_ORDER, SCENE_ORDER  # noqa: E402
+from pet_app.config import (  # noqa: E402
+    CAT_STYLE_ORDER, FOOD_ORDER, OUTFIT_ORDER, SCENE_ORDER, WEATHER_ORDER,
+)
 from pet_app.menus import build_menu  # noqa: E402
 from pet_app.pet_window import PetWindow  # noqa: E402
 from pet_app.resources import AssetBank, FRAMES  # noqa: E402
 from pet_app.state import PetState  # noqa: E402
+from pet_app.weather import WeatherLayer  # noqa: E402
 from pet_app.widgets import ShopDialog  # noqa: E402
 
 
@@ -80,10 +83,24 @@ def main() -> None:
     st.save()
     check(PetState.load().coins == st.coins, "存档读回一致")
 
-    # 4. 主窗口与交互
-    print("[4] 主窗口与交互")
+    # 4. 天气系统
+    print("[4] 天气系统")
+    weather = WeatherLayer("clear")
+    check(not weather._particles, "晴天无粒子")
+    for k in WEATHER_ORDER:
+        weather.set_weather(k)
+        if k == "clear":
+            check(not weather._particles, f"{k} 无粒子")
+        else:
+            check(len(weather._particles) > 0, f"{k} 生成粒子")
+    weather.gust(500, 400)  # 互动吹散，不抛异常
+    check(True, "天气互动吹散正常")
+    weather.set_weather("snow")
+
+    # 5. 主窗口与交互
+    print("[5] 主窗口与交互")
     fresh = PetState()
-    win = PetWindow(fresh, bank)
+    win = PetWindow(fresh, bank, weather)
     check(win.isVisible(), "启动即显示宠物")
     check(not win.pet_label.pixmap().isNull(), "宠物 QLabel 已显示图片")
     for act in DURATIONS:
@@ -101,6 +118,18 @@ def main() -> None:
         acts["feed"](k)
     for k in SCENE_ORDER:
         acts["scene"](k)
+    for k in WEATHER_ORDER:
+        acts["weather"](k)
+    check(fresh.weather == WEATHER_ORDER[-1], "全部天气可切换")
+    # 漫游：开/关、朝向翻转、合成镜像
+    acts["roam"](True); check(fresh.roam_enabled and win._roam_timer.isActive(), "自动散步开启")
+    win.anim.set_walking(True, -1)
+    win.anim.render(force=True)
+    check(win.anim.walking and win.anim.facing == -1, "行走朝向翻转生效")
+    flipped = bank.compose("cat", "play", [], "none", flip=True)
+    check(not flipped.isNull(), "镜像合成帧正常")
+    win.anim.set_walking(False, 1)
+    acts["roam"](False); check(not fresh.roam_enabled, "自动散步关闭")
     acts["status"](); check(win.status_panel.isVisible(), "状态面板可打开")
     acts["sign_in"](); acts["focus"](); acts["focus"]()
     win.open_shop(); check(win._shop is not None, "商店可打开")
@@ -110,8 +139,8 @@ def main() -> None:
     check(fresh.species == "cat" and fresh.scene == "none", "重置宠物生效")
     check(True, "全部交互调用无异常")
 
-    # 5. 动画循环运行一小段时间
-    print("[5] 动画循环")
+    # 6. 动画循环运行一小段时间
+    print("[6] 动画循环")
     win.anim.start()
     from PySide6.QtCore import QTimer
     QTimer.singleShot(600, app.quit)

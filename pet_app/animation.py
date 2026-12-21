@@ -24,6 +24,7 @@ from .state import PetState
 DURATIONS = {
     "blink": 260, "headshake": 900, "tailwag": 1100, "paw": 900,
     "wiggle": 900, "eat": 1200, "shy": 1100, "clean": 1200, "bounce": 700,
+    "walk": 600,  # 散步小跑（持续动作，由 walking 标志循环驱动）
 }
 
 
@@ -40,6 +41,9 @@ class AnimationController(QObject):
         self._t0 = 0.0
         self._epoch = time.monotonic()
         self._last_key: tuple | None = None
+        # 漫游状态：walking 为是否处于行走中，facing 为朝向（1 右 / -1 左）
+        self.walking: bool = False
+        self.facing: int = 1
 
         self._timer = QTimer(self)
         self._timer.setInterval(ANIM_TICK_MS)
@@ -62,11 +66,20 @@ class AnimationController(QObject):
         self._idle_timer.stop()
 
     def play(self, action: str) -> None:
-        """播放一次性动作；未知动作名安全忽略。"""
-        if action not in DURATIONS:
+        """播放一次性动作；未知动作名安全忽略。walk 由 set_walking 管理，不直接播放。"""
+        if action not in DURATIONS or action == "walk":
             return
         self.action = action
         self._t0 = time.monotonic()
+        self.render(force=True)
+
+    def set_walking(self, walking: bool, facing: int = 1) -> None:
+        """开始/停止散步，并设置朝向；朝向翻转会立即重绘。"""
+        facing = 1 if facing >= 0 else -1
+        if self.walking == walking and self.facing == facing:
+            return
+        self.walking = walking
+        self.facing = facing
         self.render(force=True)
 
     def render(self, force: bool = False) -> None:
@@ -82,16 +95,20 @@ class AnimationController(QObject):
                 sy = 0.97
             elif frame in ("hungry", "shy"):
                 dy -= 4  # 低头失落 / 害羞下蹲
+            if self.walking and frame == "play":
+                sy = 0.97  # 小跑时轻微起伏
         dirty = self.state.cleanliness < DIRTY_CLEANLINESS
+        flip = self.facing < 0  # 朝左走时水平镜像
         key = (self.state.species, style, frame, round(rot, 2), round(scale, 3),
                round(sy, 3), round(dx, 1), round(dy, 1), tuple(self.state.outfits),
-               self.state.scene, dirty)
+               self.state.scene, dirty, flip)
         if not force and key == self._last_key:
             return
         self._last_key = key
         pm = self.bank.compose(
             self.state.species, frame, self.state.outfits, self.state.scene,
             style=style, rotation=rot, scale=scale, sy=sy, dx=dx, dy=dy, dirty=dirty,
+            flip=flip,
         )
         self.frame_ready.emit(pm)
 
@@ -133,7 +150,14 @@ class AnimationController(QObject):
         frame = self.state.base_frame()
 
         if self.action is None:
-            if mood == "dirty":
+            if self.walking:
+                # 小跑：两步一循环的上下颠簸 + 轻微前倾摆动
+                stride = (now - self._epoch) * 2 * math.pi / 0.42
+                frame = "play"                      # 抬爪跑动帧
+                dy -= 6 * abs(math.sin(stride))     # 始终向上跳，像踮脚小跑
+                rot = 3.5 * math.sin(stride) * self.facing
+                scale += 0.02 * abs(math.sin(stride))
+            elif mood == "dirty":
                 dx = 2.5 * math.sin(phase * 0.5)   # 害羞地小幅躲闪
             return frame, rot, scale, dx, dy
 

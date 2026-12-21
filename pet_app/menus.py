@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QMenu
 
 from .config import (
     CAT_STYLES, CAT_STYLE_ORDER, FOODS, FOOD_ORDER, ICONS_DIR,
-    OUTFITS, OUTFIT_ORDER, SCENES, SCENE_ORDER,
+    OUTFITS, OUTFIT_ORDER, SCENES, SCENE_ORDER, WEATHERS, WEATHER_ORDER,
 )
 from .state import PetState
 
@@ -94,6 +94,17 @@ def build_menu(state: PetState, actions: dict) -> QMenu:
     for key in SCENE_ORDER:
         _add(m, SCENES[key]["name"], lambda _=False, k=key: actions["scene"](k),
              checkable=True, checked=state.scene == key)
+
+    # 天气（全屏氛围：雪 / 雨 / 樱花 / 落叶）
+    mw = menu.addMenu("天气")
+    mw.setStyleSheet(MENU_QSS)
+    for key in WEATHER_ORDER:
+        _add(mw, WEATHERS[key]["name"], lambda _=False, k=key: actions["weather"](k),
+             checkable=True, checked=state.weather == key)
+
+    # 自动散步开关
+    _add(menu, "自动散步（在桌面跑来跑去）", lambda _=False: actions["roam"](not state.roam_enabled),
+         checkable=True, checked=state.roam_enabled)
 
     # 可选扩展
     m = menu.addMenu("更多")
