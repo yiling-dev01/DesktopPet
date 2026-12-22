@@ -125,13 +125,14 @@ class PetWindow(FloatingWindow):
             return None
         return left, top, right, bottom
 
+    def _sluggish(self) -> bool:
+        """状态差（饥饿/疲惫/脏）时改为慢悠悠地挪动，而不是彻底定住。"""
+        return self.state.mood() in ("hungry", "tired", "dirty")
+
     def _sync_roam(self) -> None:
-        """按存档开关与当前心情启停漫游。"""
+        """按存档开关启停漫游；状态差时降速而非停用。"""
         import time as _time
-        mood = self.state.mood()
-        # 状态差（饥饿/疲惫/脏）时不想走动
-        allow = self.state.roam_enabled and mood not in ("hungry", "tired", "dirty")
-        if not allow:
+        if not self.state.roam_enabled:
             self._roam_timer.stop()
             self.anim.set_walking(False, self._roam_facing)
             self._roam_target = None
@@ -154,9 +155,11 @@ class PetWindow(FloatingWindow):
         import time as _time
         left, top, right, bottom = area
         cx = self.x()
-        # 70% 概率沿水平方向走一段（40~360px），30% 完全随机
+        # 状态差时步子迈得短一些，看起来没精神但仍在慢慢走动
+        span = (25, 120) if self._sluggish() else (40, 360)
+        # 70% 概率沿水平方向走一段，30% 完全随机
         if random.random() < 0.7:
-            tx = cx + random.choice([-1, 1]) * random.randint(40, 360)
+            tx = cx + random.choice([-1, 1]) * random.randint(*span)
             ty = self.y() + random.randint(-40, 40)
         else:
             tx, ty = random.randint(left, right), random.randint(top, bottom)
@@ -169,7 +172,7 @@ class PetWindow(FloatingWindow):
         area = self._roam_area()
         if area is None:
             return
-        if not self.state.roam_enabled or self.state.mood() in ("hungry", "tired", "dirty"):
+        if not self.state.roam_enabled:
             self._sync_roam()
             return
         if _time.monotonic() < self._pause_until:
@@ -184,14 +187,17 @@ class PetWindow(FloatingWindow):
                 self._roam_wait.setSingleShot(True)
                 self._roam_wait.timeout.connect(self._on_roam_pause_done)
             if not self._roam_wait.isActive():
-                self._roam_wait.start(random.randint(ROAM_PAUSE_MIN_MS, ROAM_PAUSE_MAX_MS))
+                lo, hi = (ROAM_PAUSE_MIN_MS, ROAM_PAUSE_MAX_MS)
+                if self._sluggish():
+                    lo, hi = int(hi * 0.7), int(hi * 1.3)  # 没精神时多歇一会儿
+                self._roam_wait.start(random.randint(lo, hi))
                 self.anim.set_walking(False, self._roam_facing)
             return
 
-        # 朝目标逐帧移动
+        # 朝目标逐帧移动（低落时步速放缓）
         dx = self._roam_target.x() - self.x()
         dy = self._roam_target.y() - self.y()
-        step = ROAM_SPEED
+        step = ROAM_SPEED * (0.55 if self._sluggish() else 1.0)
         if abs(dx) > step:
             self.move(self.x() + (step if dx > 0 else -step), self.y())
         elif abs(dy) > step:
@@ -208,8 +214,7 @@ class PetWindow(FloatingWindow):
 
     def _on_roam_pause_done(self) -> None:
         import time as _time
-        if (self.state.roam_enabled and _time.monotonic() >= self._pause_until
-                and self.state.mood() not in ("hungry", "tired", "dirty")):
+        if self.state.roam_enabled and _time.monotonic() >= self._pause_until:
             area = self._roam_area()
             if area:
                 self._pick_roam_target(area)

@@ -120,7 +120,11 @@ WEATHERS: dict[str, dict] = {
     "leaves": {"name": "落叶",   "tip": "秋风起，叶子黄了~",        "density": 55,  "speed": 1.0},
 }
 WEATHER_ORDER = list(WEATHERS.keys())
-DEFAULT_WEATHER = "clear"
+DEFAULT_WEATHER = "snow"  # 默认下雪：启动即可看到雪花飘落，直观体现天气系统
+
+# 离线衰减保底：长时间不打开时数值不会掉到此值以下，避免一开机就"饿到不想动"
+OFFLINE_DECAY_FLOOR = 45.0
+OFFLINE_THRESHOLD_SEC = 300.0  # 超过 5 分钟视为离线结算
 
 # ---------------------------------------------------------------- 漫游配置
 ROAM_STEP_MS = 40            # 漫游位移定时器间隔（毫秒）

@@ -12,6 +12,7 @@ from .config import (
     BUBBLES, CAT_STYLES, DECAY_PER_MINUTE, DEFAULT_CAT_STYLE,
     DEFAULT_OWNED_OUTFITS, DEFAULT_WEATHER, DIRTY_CLEANLINESS,
     FOODS, HAPPY_THRESHOLD, HUNGRY_SATIETY, LOW_ENERGY, MAX_STAT,
+    OFFLINE_DECAY_FLOOR, OFFLINE_THRESHOLD_SEC,
     OUTFITS, SAVE_FILE, WEATHERS,
 )
 
@@ -99,10 +100,19 @@ class PetState:
 
     # ------------------------------------------------------------ 数值
     def apply_decay(self, seconds: float) -> None:
-        """按经过的秒数自然衰减，支持离线结算。"""
-        minutes = max(0.0, seconds) / 60.0
+        """按经过的秒数自然衰减，支持离线结算。
+
+        在线时正常衰减（可降到 0，让养成有意义）；离线超过阈值时给数值兜底，
+        避免隔几天打开宠物就"饿到不想动 / 脏到躲起来"，看起来像没反应。
+        """
+        seconds = max(0.0, seconds)
+        minutes = seconds / 60.0
+        offline = seconds > OFFLINE_THRESHOLD_SEC
         for key, rate in DECAY_PER_MINUTE.items():
-            setattr(self, key, clamp(getattr(self, key) - rate * minutes))
+            val = clamp(getattr(self, key) - rate * minutes)
+            if offline:
+                val = max(OFFLINE_DECAY_FLOOR, val)
+            setattr(self, key, val)
 
     def tick(self) -> None:
         """每秒由主窗口调用一次。"""
