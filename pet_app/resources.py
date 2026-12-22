@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, QRectF
 from PySide6.QtGui import QColor, QPainter, QPixmap, QRadialGradient, QTransform
 
 from .config import ASSET_SIZE, OUTFITS_DIR, PETS_DIR, SCENES_DIR
+from .gait import GaitEngine
 
 # 服装叠加顺序：先身上、再脖子、最后头顶（后画的盖在上面）
 OUTFIT_DRAW_ORDER = ["hoodie", "overalls", "jacket", "scarf", "graduation", "birthday_hat"]
@@ -45,6 +46,7 @@ class AssetBank:
 
     def __init__(self) -> None:
         self._cache: dict[str, QPixmap] = {}
+        self.gait = GaitEngine()   # 四足步态 / 表情形变引擎（带缓存）
 
     def _load(self, path) -> QPixmap | None:
         key = str(path)
@@ -95,9 +97,14 @@ class AssetBank:
         dy: float = 0.0,
         dirty: bool = False,
         flip: bool = False,
+        gait_mode: str = "none",
+        gait_phase: int = 0,
+        expression: str = "none",
     ) -> QPixmap:
         """合成一帧画面。rotation/scale/dx/dy 用于摇头、摇尾、抬爪等轻微动画；
-        flip=True 时水平镜像整只宠物（含服装），用于散步时切换左右朝向。"""
+        flip=True 时水平镜像整只宠物（含服装），用于散步时切换左右朝向；
+        gait_mode='walk'/'idle' 触发四足步态/站立待机形变，expression 叠加表情。
+        形变作用在「宠物+服装」合并层上，因此换装与迈步同步、不穿帮。"""
         s = ASSET_SIZE
         out = QPixmap(s, s)
         out.fill(Qt.transparent)
@@ -110,7 +117,26 @@ class AssetBank:
         if bg:
             painter.drawPixmap(0, 0, bg)
 
-        # 2) 宠物 + 服装画到临时图层，便于叠加「脏脏」效果
+        # 2) 先合成「宠物 + 服装」精灵（不带变换，便于四足形变带着衣服一起动）
+        sprite = QPixmap(s, s)
+        sprite.fill(Qt.transparent)
+        sp = QPainter(sprite)
+        sp.setRenderHint(QPainter.Antialiasing)
+        sp.setRenderHint(QPainter.SmoothPixmapTransform)
+        sp.drawPixmap(0, 0, self.frame(species, frame, style))
+        for key in OUTFIT_DRAW_ORDER:
+            if key in outfits:
+                opm = self.outfit(key)
+                if opm:
+                    sp.drawPixmap(0, 0, opm)
+        sp.end()
+
+        # 3) 四足步态 / 站立待机 / 表情形变（作用在合并精灵上，不破坏五官毛色）
+        if gait_mode != "none" or expression != "none":
+            sprite = self.gait.frame(sprite, mode=gait_mode, phase=gait_phase,
+                                     expression=expression)
+
+        # 4) 再应用旋转/缩放/镜像等整体变换，画到 layer 上
         layer = QPixmap(s, s)
         layer.fill(Qt.transparent)
         lp = QPainter(layer)
@@ -122,14 +148,9 @@ class AssetBank:
         tr.scale(scale * (-1 if flip else 1), scale * sy)
         tr.translate(-s / 2, -s / 2)
         lp.setTransform(tr)
-        lp.drawPixmap(0, 0, self.frame(species, frame, style))
-        for key in OUTFIT_DRAW_ORDER:
-            if key in outfits:
-                opm = self.outfit(key)
-                if opm:
-                    lp.drawPixmap(0, 0, opm)
+        lp.drawPixmap(0, 0, sprite)
 
-        # 3) 清洁度低：在宠物不透明区域上叠柔和灰点（脏脏、害羞的感觉）
+        # 5) 清洁度低：在宠物不透明区域上叠柔和灰点（脏脏、害羞的感觉）
         if dirty:
             lp.setCompositionMode(QPainter.CompositionMode_SourceAtop)
             lp.setPen(Qt.NoPen)

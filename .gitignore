@@ -30,6 +30,7 @@ tools/make_shortcut.py
 tools/verify_and_run.py
 tools/prepare_cat_styles.py
 tools/styles_preview.png
+tools/v3_gait_preview.png
 
 # 用户存档与本地数据
 pet_save.json

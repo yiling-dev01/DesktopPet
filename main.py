@@ -34,6 +34,7 @@ def build_tray(app: QApplication, win: PetWindow) -> QSystemTrayIcon | None:
     menu.addAction("抚摸一下", win.pet)
     menu.addSeparator()
     menu.addAction("每日签到", win.extras.sign_in)
+    menu.addAction("换装间（可预览）", win.open_wardrobe)
     menu.addAction("打开小卖部", win.open_shop)
     menu.addSeparator()
     # 天气快捷切换

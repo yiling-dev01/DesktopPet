@@ -6,7 +6,7 @@ from __future__ import annotations
 import sys
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
     QSizePolicy, QVBoxLayout, QWidget,
@@ -16,6 +16,7 @@ from .config import (
     BUBBLE_DURATION_MS, BUBBLE_WIDTH_MAX, CAT_STYLES, COLORS,
     FOODS, FOOD_ORDER, OUTFITS, OUTFIT_ORDER, WEATHERS,
 )
+from .resources import AssetBank
 from .state import PetState
 
 
@@ -339,6 +340,144 @@ class ShopDialog(QDialog):
 
     # 让无边框商店可拖动
     def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton:
+            self._drag_origin = event.globalPosition().toPoint() - self.pos()
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag_origin is not None and event.buttons() & Qt.LeftButton:
+            self.move(event.globalPosition().toPoint() - self._drag_origin)
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._drag_origin = None
+        super().mouseReleaseEvent(event)
+
+
+# ----------------------------------------------------------------- 换装面板（可预览）
+class WardrobeDialog(QDialog):
+    """换装面板：每套衣服都显示「小猫试穿」缩略预览，点击即时穿脱。
+
+    预览用 AssetBank.compose 将当前宠物造型与单件衣服合成，不改动真实存档；
+    因此换装时不会破坏原猫咪五官与毛色，只是叠加服装图层。
+    """
+
+    def __init__(self, state: PetState, bank: AssetBank, on_wear, on_clear, on_message,
+                 parent=None) -> None:
+        super().__init__(parent)
+        self.state = state
+        self.bank = bank
+        self.on_wear = on_wear
+        self.on_clear = on_clear
+        self.on_message = on_message
+        self.setObjectName("Shop")
+        self.setWindowTitle("换装间")
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Dialog)
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setFixedSize(360, 520)
+        self.setStyleSheet(QSS)
+        self._drag_origin = None
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(6, 6, 6, 6)
+        card = QFrame(self)
+        card.setObjectName("Card")
+        outer.addWidget(card)
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(16, 12, 16, 14)
+
+        head = QHBoxLayout()
+        self.title = QLabel("✦ 换装间 · 试穿预览")
+        self.title.setObjectName("Title")
+        self.coin_label = QLabel()
+        close = QPushButton("×")
+        close.setFixedSize(28, 26)
+        close.clicked.connect(self.close)
+        head.addWidget(self.title); head.addStretch(1)
+        head.addWidget(self.coin_label); head.addWidget(close)
+        lay.addLayout(head)
+
+        tip = QLabel("点一下就能穿/脱，可任意组合，小猫会转身晃身给你看~")
+        tip.setStyleSheet("color:#A38B78; font-size:9pt;")
+        lay.addWidget(tip)
+
+        area = QScrollArea(); area.setWidgetResizable(True)
+        inner = QWidget(); self.rows = QVBoxLayout(inner)
+        self.rows.setContentsMargins(2, 4, 4, 4)
+        self.rows.setSpacing(5)
+        area.setWidget(inner)
+        lay.addWidget(area, 1)
+
+        clear_btn = QPushButton("全部脱下")
+        clear_btn.clicked.connect(self._clear)
+        lay.addWidget(clear_btn)
+        self._build_rows()
+
+    def _preview(self, key: str) -> QPixmap:
+        """合成「当前宠物 + 单件衣服」的试穿缩略图。"""
+        style = self.state.cat_style if self.state.species == "cat" else "classic"
+        pm = self.bank.compose(
+            self.state.species, "idle", [key], "none", style=style,
+        )
+        return pm.scaled(62, 62, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+
+    def _build_rows(self) -> None:
+        while self.rows.count():
+            item = self.rows.takeAt(0)
+            w = item.widget()
+            if w:
+                w.deleteLater()
+        self.coin_label.setText(f"金币 {self.state.coins}")
+
+        for key in OUTFIT_ORDER:
+            item = OUTFITS[key]
+            owned = key in self.state.owned_outfits
+            worn = key in self.state.outfits
+            if owned:
+                btn = QPushButton("脱下" if worn else "穿上")
+                btn.clicked.connect(lambda _=False, k=key: self._wear(k))
+            else:
+                btn = QPushButton(f"买 {item['price']}")
+                btn.setEnabled(self.state.coins >= item["price"])
+                btn.clicked.connect(lambda _=False, k=key: self._buy(k))
+            btn.setFixedWidth(66)
+
+            line = QFrame()
+            line.setStyleSheet("background:#FBF3E9; border-radius:8px;")
+            h = QHBoxLayout(line); h.setContentsMargins(8, 5, 7, 5)
+            pic = QLabel()
+            pic.setPixmap(self._preview(key))
+            pic.setFixedSize(62, 62)
+            h.addWidget(pic)
+            left = QVBoxLayout(); left.setSpacing(1)
+            n = QLabel(("✓ " if worn else "") + item["name"])
+            n.setStyleSheet("font-size:10pt; font-weight:bold;" if worn else "font-size:10pt;")
+            d = QLabel(item["tip"] if owned else f"未拥有 · {item['price']} 金币")
+            d.setStyleSheet("color:#A38B78; font-size:8pt;")
+            left.addWidget(n); left.addWidget(d)
+            h.addLayout(left, 1); h.addWidget(btn)
+            line.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            self.rows.addWidget(line)
+        self.rows.addStretch(1)
+
+    def _refresh(self) -> None:
+        self.state.save()
+        self._build_rows()
+
+    def _wear(self, key: str) -> None:
+        self.on_wear(key)           # 由主窗口切换 + 播换装动画
+        self._refresh()
+
+    def _buy(self, key: str) -> None:
+        ok, msg = self.state.buy_outfit(key)
+        self.on_message(msg)
+        if ok:
+            self.on_wear(key)
+        self._refresh()
+
+    def _clear(self) -> None:
+        self.on_clear()
+        self._refresh()
         if event.button() == Qt.LeftButton:
             self._drag_origin = event.globalPosition().toPoint() - self.pos()
         super().mousePressEvent(event)

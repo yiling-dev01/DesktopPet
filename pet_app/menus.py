@@ -8,7 +8,8 @@ from PySide6.QtWidgets import QMenu
 
 from .config import (
     CAT_STYLES, CAT_STYLE_ORDER, FOODS, FOOD_ORDER, ICONS_DIR,
-    OUTFITS, OUTFIT_ORDER, SCENES, SCENE_ORDER, WEATHERS, WEATHER_ORDER,
+    OUTFITS, OUTFIT_ORDER, PET_SCALE_STEPS, SCENES, SCENE_ORDER,
+    WEATHERS, WEATHER_ORDER,
 )
 from .state import PetState
 
@@ -70,6 +71,7 @@ def build_menu(state: PetState, actions: dict) -> QMenu:
         _add(m, label, lambda _=False, k=key: actions["outfit"](k),
              checkable=True, checked=key in state.outfits)
     m.addSeparator()
+    _add(m, "打开换装间（可预览）…", actions["wardrobe"])
     _add(m, "全部脱下", actions["clear_outfits"])
 
     # 喂食
@@ -103,8 +105,17 @@ def build_menu(state: PetState, actions: dict) -> QMenu:
              checkable=True, checked=state.weather == key)
 
     # 自动散步开关
-    _add(menu, "自动散步（在桌面跑来跑去）", lambda _=False: actions["roam"](not state.roam_enabled),
+    _add(menu, "自动散步（沿桌面四周巡游）", lambda _=False: actions["roam"](not state.roam_enabled),
          checkable=True, checked=state.roam_enabled)
+
+    # 调整大小（也可直接拖动宠物右下角手柄自由缩放）
+    ms = menu.addMenu("调整大小")
+    ms.setStyleSheet(MENU_QSS)
+    for s in PET_SCALE_STEPS:
+        _add(ms, f"{int(s * 100)}%", lambda _=False, v=s: actions["scale"](v),
+             checkable=True, checked=abs(state.pet_scale - s) < 0.02)
+    ms.addSeparator()
+    _add(ms, "提示：拖动右下角小圆点可自由缩放", actions["status"])
 
     # 可选扩展
     m = menu.addMenu("更多")
